@@ -85,17 +85,17 @@ pipeline {
     post {
         always {
             // JUnit XML
-            junit 'target/surefire-reports/*.xml'
-
-            // Karate HTML
-            publishHTML(target: [
-                reportDir: 'target/karate-reports',
-                reportFiles: 'index.html',
-                reportName: 'Karate Test Report',
-                alwaysLinkToLastBuild: true
-            ])
+            publishHTML([
+            allowMissing: false,
+            alwaysLinkToLastBuild: false,
+            keepAll: true,
+            reportDir: 'reports',
+            reportFiles: 'index.html',
+            reportName: 'Simple Report'
+          ])
 
             echo "Pipeline Finished."
         }
     }
 }
+
