@@ -1,0 +1,101 @@
+pipeline {
+    agent any
+
+    environment {
+        DEPLOY_PATH = "C:\\apps\\myapp"      // Where app will be deployed
+        ARTIFACT = "target\\*.jar"           // Your built jar
+        SERVICE_NAME = "MyAppService"        // Windows service name
+    }
+
+    stages {
+
+        /***********************
+         * 1. CHECKOUT
+         ***********************/
+        stage("Checkout Code") {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Saran56/KarateCode.git',
+                    credentialsId: 'git-cred'
+            }
+        }
+
+        /***********************
+         * 2. BUILD ONLY
+         ***********************/
+        stage("Build") {
+            steps {
+                bat "mvn clean package -DskipTests"
+                bat "echo Build Completed"
+            }
+        }
+
+        /***********************
+         * 3. DEPLOY
+         ***********************/
+        stage("Deploy to Local Server") {
+            steps {
+                powershell """
+                    Write-Output '=== Creating deployment folder if not exists ==='
+                    New-Item -Path '${env.DEPLOY_PATH}' -ItemType Directory -Force | Out-Null
+
+                    Write-Output '=== Copying JAR to deployment folder ==='
+                    Copy-Item '${env.WORKSPACE}\\${env.ARTIFACT}' -Destination '${env.DEPLOY_PATH}' -Force
+
+                    Write-Output '=== Deployment folder contents ==='
+                    Get-ChildItem '${env.DEPLOY_PATH}'
+                """
+            }
+        }
+
+        /***********************
+         * 4. RESTART SERVICE
+         ***********************/
+        stage("Restart Service") {
+            steps {
+                powershell """
+                    Write-Output '=== Checking for service ${env.SERVICE_NAME} ==='
+                    \$svc = Get-Service -Name '${env.SERVICE_NAME}' -ErrorAction SilentlyContinue
+
+                    if (\$svc -eq \$null) {
+                        Write-Output 'Service does not exist. Install it using NSSM.'
+                        exit 1
+                    }
+
+                    Write-Output '=== Restarting service ==='
+                    Restart-Service -Name '${env.SERVICE_NAME}' -Force
+                    Start-Sleep -Seconds 5
+                """
+            }
+        }
+
+        /***********************
+         * 5. RUN KARATE TESTS AFTER DEPLOYMENT
+         ***********************/
+        stage("Run Karate Tests") {
+            steps {
+                bat "mvn test"
+            }
+        }
+    }
+
+    /***********************
+     * 6. PUBLISH REPORTS
+     ***********************/
+    post {
+        always {
+            // JUnit XML
+            junit 'target/surefire-reports/*.xml'
+
+            // Karate HTML
+            publishHTML(target: [
+                reportDir: 'target/karate-reports',
+                reportFiles: 'index.html',
+                reportName: 'Karate Test Report',
+                alwaysLinkToLastBuild: true
+            ])
+
+            echo "Pipeline Finished."
+        }
+    }
+}
