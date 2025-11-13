@@ -84,18 +84,9 @@ pipeline {
      ***********************/
     post {
         always {
-            // JUnit XML
-            publishHTML([
-            allowMissing: false,
-            alwaysLinkToLastBuild: false,
-            keepAll: true,
-            reportDir: 'reports',
-            reportFiles: 'index.html',
-            reportName: 'Simple Report'
-          ])
-
-            echo "Pipeline Finished."
+               echo "Pipeline Finished."
         }
     }
 }
+
 
